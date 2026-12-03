@@ -1,8 +1,9 @@
 name: Build
+
 on:
   push:
     branches:
-    - main
+      - main
     paths-ignore:
       - '.github/workflows/release.yml'
       - '.github/workflows/pr.yml'
@@ -18,12 +19,10 @@ concurrency:
 
 jobs:
   skip-build:
+    name: "Build skipped"
     runs-on: ubuntu-24.04
     if: "!startsWith(github.ref, 'refs/tags/v') && contains(github.event.head_commit.message, '[skip]') || startsWith(github.head_ref, 'l10n_master')"
-    name: "Build skipped"
-
     timeout-minutes: 1
-
     steps:
       - name: Skipping
         run: echo "Skipping build"
@@ -32,349 +31,262 @@ jobs:
     name: Build Shared Objects
     runs-on: ubuntu-24.04
     if: "startsWith(github.ref, 'refs/tags/v') || !(contains(github.event.head_commit.message, '[skip]') || startsWith(github.head_ref, 'l10n_master'))"
-
     timeout-minutes: 10
-
     steps:
-    - name: Set up Node
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
-    - name: Set up Go
-      uses: actions/setup-go@v4
-      with:
-        go-version: ^${{ env.GO_VERSION }}
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ^${{ env.GO_VERSION }}
 
-    - name: Check out code into the Go module directory
-      uses: actions/checkout@v4
+      - name: Check out code into the Go module directory
+        uses: actions/checkout@v4
 
-    - name: Restore NPM cache
-      uses: actions/cache@v4
-      with:
-        path: ~/.npm
-        key: ${{ runner.os }}-nodemodules-${{ env.NODE_VERSION }}-${{ hashFiles('client/package-lock.json') }}
-        restore-keys: |
-          ${{ runner.os }}-nodemodules-${{ env.NODE_VERSION }}
+      - name: Restore NPM cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-nodemodules-${{ env.NODE_VERSION }}-${{ hashFiles('client/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nodemodules-${{ env.NODE_VERSION }}
 
-    - name: Restore NPM cache
-      uses: actions/cache@v4
-      with:
-        path: client/node_modules
-        key: ${{ runner.os }}-node-${{ hashFiles('client/package-lock.json') }}
-        restore-keys: |
-          ${{ runner.os }}-node-
-        
-    - name: Restore Go Modules
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cache/go-build
-          ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ env.GO_VERSION }}-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-${{ env.GO_VERSION }}
+      - name: Restore node_modules cache
+        uses: actions/cache@v4
+        with:
+          path: client/node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('client/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
 
-    - name: Download Go Binaries
-      run: |
-        wget https://github.com/swaggo/swag/releases/download/v${{ env.SWAG_VERSION }}/swag_${{ env.SWAG_VERSION }}_Linux_x86_64.tar.gz
-        mkdir -p ~/go/bin
-        tar -zxf swag*.tar.gz -C ~/go/bin
-        rm -rf swag*.tar.gz
-        go get ./...
+      - name: Restore Go Modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ env.GO_VERSION }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-${{ env.GO_VERSION }}
 
-    - name: npm install, build
-      run: |
-        npm install
-        npm run build
-      env:
-        CI: true
-      working-directory: client
+      - name: Download Go Binaries
+        run: |
+          wget https://github.com/swaggo/swag/releases/download/v${{ env.SWAG_VERSION }}/swag_${{ env.SWAG_VERSION }}_Linux_x86_64.tar.gz
+          mkdir -p ~/go/bin
+          tar -zxf swag*.tar.gz -C ~/go/bin
+          rm -rf swag*.tar.gz
+          go get ./...
 
-    - name: Generate Swagger Docs
-      run: |
-        ~/go/bin/swag init -o web/swagger -g web/loader.go
+      - name: npm install, build
+        run: |
+          npm install
+          npm run build
+        env:
+          CI: true
+        working-directory: client
 
-    - name: Upload Swagger docs
-      uses: actions/upload-artifact@v4
-      with:
-        name: pufferpanel_swagger
-        path: |
-          web/swagger/swagger.json
-          web/swagger/swagger.yaml
-        if-no-files-found: error
+      - name: Generate Swagger Docs
+        run: |
+          ~/go/bin/swag init -o web/swagger -g web/loader.go
 
-    - name: Generate folders and remove excess files
-      run: |
-        mkdir -p build-artifacts/www
-        mv client/dist/* build-artifacts/www
-        mv assets/email build-artifacts
-        rm -rf .git .github client web/swagger/swagger.json web/swagger/swagger.yaml build-artifacts/www/js/*.map
+      - name: Upload Swagger docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: pufferpanel_swagger
+          path: |
+            web/swagger/swagger.json
+            web/swagger/swagger.yaml
+          if-no-files-found: error
 
-    - name: Generate job artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: pufferpanel_build_artifact
-        path: .
-        if-no-files-found: error
-        retention-days: 1
-        
+      - name: Generate folders and remove excess files
+        run: |
+          mkdir -p build-artifacts/www
+          mv client/dist/* build-artifacts/www
+          mv assets/email build-artifacts
+          rm -rf .git .github client web/swagger/swagger.json web/swagger/swagger.yaml build-artifacts/www/js/*.map
+
+      - name: Generate job artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pufferpanel_build_artifact
+          path: .
+          if-no-files-found: error
+          retention-days: 1
+
   build-docker-image-base:
-    runs-on: ubuntu-24.04
     name: "Build Docker images"
-    needs: [ "build-shared" ]
+    runs-on: ubuntu-24.04
+    needs: ["build-shared"]
     if: "startsWith(github.ref, 'refs/tags/v') || !(contains(github.event.head_commit.message, '[skip]') || startsWith(github.head_ref, 'l10n_master'))"
+    environment: Release
+    timeout-minutes: 10
     permissions:
       contents: read
-      packages: write          # required for GITHUB_TOKEN to push to ghcr
+      packages: write # required for GITHUB_TOKEN to push to ghcr
     env:
       VERSION: latest
     strategy:
       matrix:
         platform: ["linux/amd64"]
-
-    environment: Release
-    timeout-minutes: 10
-
     steps:
-    - name: Set image repo (must be lowercase)
-      run: echo "REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_ENV
+      - name: Set image repo (must be lowercase)
+        run: echo "REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-    - name: Get the version (devel)
-      if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-      run: |
-        echo "TAG=$REPO:base-devel" >> $GITHUB_ENV
-        echo "VERSION=devel" >> $GITHUB_ENV
+      - name: Get the version (devel)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          echo "TAG=$REPO:base-devel" >> "$GITHUB_ENV"
+          echo "VERSION=devel" >> "$GITHUB_ENV"
 
-    - name: Get the version (release)
-      if: startsWith(github.ref, 'refs/tags/v')
-      run: |
-        echo "TAG=$REPO:base-${GITHUB_REF/refs\/tags\/v/},$REPO:base" >> $GITHUB_ENV
-        echo "VERSION=${GITHUB_REF/refs\/tags\/v/}" >> $GITHUB_ENV
+      - name: Get the version (release)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          echo "TAG=$REPO:base-${GITHUB_REF/refs\/tags\/v/},$REPO:base" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_REF/refs\/tags\/v/}" >> "$GITHUB_ENV"
 
-    - name: Check out code
-      uses: actions/checkout@v4
+      - name: Check out code
+        uses: actions/checkout@v4
 
-    - name: Set up QEMU
-      uses: docker/setup-qemu-action@v3
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-    - name: Login to GitHub Container Registry
-      uses: docker/login-action@v3
-      with:
-        registry: ghcr.io
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Build and push base container
-      uses: docker/build-push-action@v5
-      with:
-        context: .
-        push: true
-        tags: ${{ env.TAG }}
-        build-args: |
-          sha=${{ github.sha }}
-          version=${{ env.VERSION }}
-        platforms: ${{ matrix.platform }}
-        
+      - name: Build and push base container
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ env.TAG }}
+          build-args: |
+            sha=${{ github.sha }}
+            version=${{ env.VERSION }}
+          platforms: ${{ matrix.platform }}
+
   build-docker-image-master:
-    runs-on: ubuntu-24.04
     name: "Build Docker massive images"
-    needs: [ "build-docker-image-base" ]
+    runs-on: ubuntu-24.04
+    needs: ["build-docker-image-base"]
+    environment: Release
+    timeout-minutes: 5
     permissions:
       contents: read
       packages: write
     env:
       VERSION: base
-
-    timeout-minutes: 5
-
-    environment: Release
-
     strategy:
       matrix:
-        platform: [ "linux/amd64" ]
-
+        platform: ["linux/amd64"]
     steps:
-    - name: Set image repo (must be lowercase)
-      run: echo "REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_ENV
+      - name: Set image repo (must be lowercase)
+        run: echo "REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-    - name: Get the version (devel)
-      if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-      run: |
-        echo "TAG=$REPO:devel" >> $GITHUB_ENV
-        echo "VERSION=devel" >> $GITHUB_ENV
+      - name: Get the version (devel)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          echo "TAG=$REPO:devel" >> "$GITHUB_ENV"
+          echo "VERSION=devel" >> "$GITHUB_ENV"
 
-    - name: Get the version (release)
-      if: startsWith(github.ref, 'refs/tags/v')
-      run: |
-        echo "TAG=$REPO:${GITHUB_REF/refs\/tags\/v/},$REPO:latest" >> $GITHUB_ENV
-        echo "VERSION=${GITHUB_REF/refs\/tags\/v/}" >> $GITHUB_ENV
+      - name: Get the version (release)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          echo "TAG=$REPO:${GITHUB_REF/refs\/tags\/v/},$REPO:latest" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_REF/refs\/tags\/v/}" >> "$GITHUB_ENV"
 
-    - name: Check out code
-      uses: actions/checkout@v4
+      - name: Check out code
+        uses: actions/checkout@v4
 
-    - name: Set up QEMU
-      uses: docker/setup-qemu-action@v3
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-    - name: Login to GitHub Container Registry
-      uses: docker/login-action@v3
-      with:
-        registry: ghcr.io
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Build and push massive container
-      uses: docker/build-push-action@v5
-      with:
-        context: dockerfiles/massive
-        push: true
-        tags: ${{ env.TAG }}
-        build-args: |
-          sha=${{ github.sha }}
-          version=${{ env.VERSION }}
-          DOCKER_TAG=base-${{ env.VERSION }}
-        platforms: ${{ matrix.platform }}
+      - name: Build and push massive container
+        uses: docker/build-push-action@v5
+        with:
+          context: dockerfiles/massive
+          push: true
+          tags: ${{ env.TAG }}
+          build-args: |
+            sha=${{ github.sha }}
+            version=${{ env.VERSION }}
+            DOCKER_TAG=base-${{ env.VERSION }}
+          platforms: ${{ matrix.platform }}
 
   build-docker-image-children:
-    runs-on: ubuntu-24.04
     name: "Build Docker child images"
+    runs-on: ubuntu-24.04
     needs: ["build-docker-image-base"]
+    environment: Release
+    timeout-minutes: 5
     permissions:
       contents: read
       packages: write
     env:
       VERSION: devel
-
-    environment: Release
-
-    timeout-minutes: 5
-
     strategy:
       matrix:
         variant: ["java", "java8", "java17", "nodejs", "srcds"]
         platform: ["linux/amd64"]
-
     steps:
-    - name: Set image repo (must be lowercase)
-      run: echo "REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_ENV
+      - name: Set image repo (must be lowercase)
+        run: echo "REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-    - name: Get the version (devel)
-      if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-      run: |
-        echo "TAG=$REPO:${{ matrix.variant }}-devel" >> $GITHUB_ENV
-        echo "VERSION=devel" >> $GITHUB_ENV
+      - name: Get the version (devel)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          echo "TAG=$REPO:${{ matrix.variant }}-devel" >> "$GITHUB_ENV"
+          echo "VERSION=devel" >> "$GITHUB_ENV"
 
-    - name: Get the version (release)
-      if: startsWith(github.ref, 'refs/tags/v')
-      run: |
-        echo "TAG=$REPO:${{ matrix.variant }}-${GITHUB_REF/refs\/tags\/v/},$REPO:${{ matrix.variant }}" >> $GITHUB_ENV
-        echo "VERSION=${GITHUB_REF/refs\/tags\/v/}" >> $GITHUB_ENV
+      - name: Get the version (release)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          echo "TAG=$REPO:${{ matrix.variant }}-${GITHUB_REF/refs\/tags\/v/},$REPO:${{ matrix.variant }}" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_REF/refs\/tags\/v/}" >> "$GITHUB_ENV"
 
-    - name: Check out code
-      uses: actions/checkout@v4
+      - name: Check out code
+        uses: actions/checkout@v4
 
-    - name: Set up QEMU
-      uses: docker/setup-qemu-action@v3
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-    - name: Login to GitHub Container Registry
-      uses: docker/login-action@v3
-      with:
-        registry: ghcr.io
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Build and push child container
-      uses: docker/build-push-action@v5
-      with:
-        context: dockerfiles/${{ matrix.variant }}
-        push: true
-        tags: ${{ env.TAG }}
-        build-args: |
-          sha=${{ github.sha }}
-          version=${{ env.VERSION }}
-          DOCKER_TAG=base-${{ env.VERSION }}
-        platforms: ${{ matrix.platform }}
-    runs-on: ubuntu-24.04
-    name: "Build Docker child images"
-    needs: ["build-docker-image-base"]
-    env:
-      REPO: pufferpanel/pufferpanel
-      VERSION: devel
-
-    environment: Release
-
-    timeout-minutes: 5
-
-    strategy:
-      matrix:
-        variant: ["java", "java8", "java17", "nodejs", "srcds"]
-        platform: ["linux/amd64"]
-
-    steps:
-    - name: Get the version
-      if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-      run:
-        echo "TAG=$REPO:${{ matrix.variant }}-devel" >> $GITHUB_ENV
-
-    - name: Get the version
-      if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-      run:
-        echo "VERSION=devel" >> $GITHUB_ENV
-
-    - name: Get the version
-      if: startsWith(github.ref, 'refs/tags/v')
-      run:
-        echo "TAG=$REPO:${{ matrix.variant }}-${GITHUB_REF/refs\/tags\/v/},$REPO:${{ matrix.variant }}" >> $GITHUB_ENV
-
-    - name: Get the version
-      if: startsWith(github.ref, 'refs/tags/v')
-      run:
-        echo "VERSION=${GITHUB_REF/refs\/tags\/v/}" >> $GITHUB_ENV
-
-    - name: Check out code into the Go module directory
-      uses: actions/checkout@v4
-
-    - name: Set up QEMU
-      uses: docker/setup-qemu-action@v2
-
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v2
-
-    - name: Build container
-      uses: docker/build-push-action@v4
-      with:
-        context: dockerfiles/${{ matrix.variant }}
-        push: true
-        tags: ${{ env.TAG }}
-        build-args: |
-          sha: ${{ github.sha }}
-          version: ${{ env.VERSION }}
-          DOCKER_TAG: base-${{ env.VERSION }}
-        platforms: ${{ matrix.platform }}
-        
-    - name: Login to GitHub Container Registry
-      if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      run: echo "${{ secrets.GITHUB_TOKEN }}" | sudo skopeo login --username ${{ github.actor }} --password-stdin ghcr.io
-        
-    - name: Push To GHCR
-      if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      id: push
-      run: |
-        IMAGE_REF="${{ steps.rechunk.outputs.ref || format('containers-storage:localhost/{0}:{1}', env.IMAGE_NAME, env.DEFAULT_TAG) }}"
-        DIGEST=$(sudo skopeo inspect --format '{{.Digest}}' "$IMAGE_REF")
-        echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
-        for tag in ${{ steps.metadata.outputs.tags }}; do
-          dest_image="${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:$tag"
-          sudo skopeo copy "$IMAGE_REF" docker://$dest_image
-          echo "Pushed $dest_image"
-        done
-
+      - name: Build and push child container
+        uses: docker/build-push-action@v5
+        with:
+          context: dockerfiles/${{ matrix.variant }}
+          push: true
+          tags: ${{ env.TAG }}
+          build-args: |
+            sha=${{ github.sha }}
+            version=${{ env.VERSION }}
+            DOCKER_TAG=base-${{ env.VERSION }}
+          platforms: ${{ matrix.platform }}

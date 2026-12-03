@@ -2,7 +2,7 @@ ARG DOCKER_TAG=base-devel
 
 FROM pufferpanel/pufferpanel:${DOCKER_TAG} AS builder
 
-FROM ubuntu:20.04
+FROM ubuntu:24.04
 
 COPY --from=builder /pufferpanel /pufferpanel
 EXPOSE 8080 5657
@@ -14,9 +14,9 @@ ARG APTPROXY
 
 # Because we use Alpine, we need musl to use the binary we generated
 RUN if [ -n "$APTPROXY" ] ; then \
-      echo "deb $APTPROXY/ubuntu-focal/ focal main restricted universe multiverse" > /etc/apt/sources.list ; \
-      echo "deb $APTPROXY/ubuntu-focal-updates/ focal-updates main restricted universe multiverse" >> /etc/apt/sources.list ; \
-      echo "deb $APTPROXY//ubuntu-focal-backports/ focal-backports main restricted universe multiverse" >> /etc/apt/sources.list ;\
+      echo "deb $APTPROXY/ubuntu-noble/ noble main restricted universe multiverse" > /etc/apt/sources.list ; \
+      echo "deb $APTPROXY/ubuntu-noble-updates/ noble-updates main restricted universe multiverse" >> /etc/apt/sources.list ; \
+      echo "deb $APTPROXY//ubuntu-noble-backports/ noble-backports main restricted universe multiverse" >> /etc/apt/sources.list ;\
     fi
 
 RUN echo 'path-exclude /usr/share/doc/*' >/etc/dpkg/dpkg.cfg.d/docker-minimal && \
@@ -30,7 +30,7 @@ RUN echo 'path-exclude /usr/share/doc/*' >/etc/dpkg/dpkg.cfg.d/docker-minimal &&
 
 RUN apt-get update && \
     mkdir -p /usr/share/binfmts && \
-    apt-get install -y git wget curl zip unzip musl
+    apt-get install -y git wget curl zip unzip musl openssl
 
 # java
 RUN apt-get install --no-install-recommends -y openjdk-8-jdk-headless && \

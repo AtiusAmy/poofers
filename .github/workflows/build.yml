@@ -179,7 +179,7 @@ jobs:
           version=${{ env.VERSION }}
         platforms: ${{ matrix.platform }}
         
-    build-docker-image-master:
+  build-docker-image-master:
     runs-on: ubuntu-24.04
     name: "Build Docker massive images"
     needs: [ "build-docker-image-base" ]
